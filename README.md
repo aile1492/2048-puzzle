@@ -1,44 +1,38 @@
-# 🎯 2048 Puzzle Game
+# 2048 Puzzle
 
-> Multi-mode 2048 puzzle game with pure logic separation, built in Godot 4.6
+Godot 4.6으로 만든 여러 모드의 2048 퍼즐 게임입니다. 게임 규칙과 화면 표현을 분리하고, 팝업을 열어도 진행 중인 게임 상태가 유지되는 화면 구조를 구현했습니다.
 
 ![Godot 4.6](https://img.shields.io/badge/Godot-4.6.1-478CBF?logo=godotengine&logoColor=white)
 ![GDScript](https://img.shields.io/badge/GDScript-Static_Typing-478CBF)
 ![Platform](https://img.shields.io/badge/Platform-Android_%7C_Web-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
-**[Play Web Demo](https://aile1492.github.io/2048-puzzle-web)** · **[Portfolio (Notion)](https://www.notion.so/33413eca6587819398acf8a1a748d7cd)** · **[Architecture Docs](docs/architecture/system-architecture.md)** · **[Game Design](design/gdd/game-concept.md)**
+**[웹에서 실행](https://aile1492.github.io/2048-puzzle-web)** · **[전체 포트폴리오](https://app.notion.com/p/33413eca6587815c98e5da909b315272)** · **[구조 문서](docs/architecture/system-architecture.md)** · **[게임 기획](design/gdd/game-concept.md)**
 
----
+## 주요 특징
 
-## Highlights
+- **5가지 게임 모드**: 기본, 제한 없는 모드, 시간 제한, 일일 도전, 떨어지는 블록 모드
+- **게임 규칙과 화면 분리**: `GridLogic`은 화면 노드 없이 독립적으로 실행하고 테스트할 수 있습니다.
+- **3단계 화면 구조**: 기본 화면, 이동 화면, 팝업을 분리해 팝업이 게임 상태를 없애지 않습니다.
+- **코드로 만든 UI**: 밝은 테마와 어두운 테마를 즉시 전환합니다.
+- **게임 재화와 보조 기능**: 코인 보상과 4종의 보조 기능을 구현했습니다.
 
-- **5 Game Modes** — Classic, Zen, Time Attack, Daily Challenge, Drop (original tile-falling mode with chain combos)
-- **Pure Logic/Visual Separation** — `GridLogic` is `RefCounted` with zero Node dependencies, fully unit-testable
-- **3-Layer Navigation** — Tab/Push/Popup `CanvasLayer` system with `BaseScreen` lifecycle
-- **Programmatic UI** — 100% code-built UI enabling instant Light/Dark theme switching
-- **Game Economy** — Balanced coin rewards, 4 power-ups with inventory caps, daily ad limits
+## 사용 기술
 
----
+| 구분 | 내용 |
+|---|---|
+| 게임 엔진 | Godot 4.6.1 |
+| 언어 | GDScript 정적 타입 사용 |
+| 화면 크기 | 1080×1920 세로 화면 |
+| 플랫폼 | Android, Web |
+| 테스트 | GDScript `assert` 기반 단위 테스트 |
+| 구조 | 9개의 Autoload 관리자와 독립 게임 로직 클래스 |
 
-## Tech Stack
-
-| Category | Details |
-|----------|---------|
-| **Engine** | Godot 4.6.1 (GL Compatibility) |
-| **Language** | GDScript (static typing enforced) |
-| **Viewport** | 1080×1920 portrait |
-| **Platforms** | Android ARM64 (SDK 34), Web |
-| **Testing** | GDScript assert-based unit tests |
-| **Architecture** | 9 autoload singletons, RefCounted logic classes |
-
----
-
-## Architecture Overview
+## 전체 구조
 
 ```mermaid
 graph TD
-    subgraph "Autoload Singletons"
+    subgraph "공통 관리자"
         GM[GameManager]
         SM[SaveManager]
         AM[AudioManager]
@@ -50,171 +44,121 @@ graph TD
         AN[AnalyticsManager]
     end
 
-    subgraph "3-Layer Navigation"
-        TAB["TabLayer (z=0)<br/>HomeScreen"]
-        PUSH["PushLayer (z=1)<br/>GameScreen, ModeSelect, Stats, Settings"]
-        POP["PopupLayer (z=2)<br/>Pause, GameOver, Win, PowerUp"]
+    subgraph "3단계 화면 구조"
+        TAB["기본 화면<br/>HomeScreen"]
+        PUSH["이동 화면<br/>Game, Settings, Stats"]
+        POP["팝업<br/>Pause, GameOver, Win"]
     end
 
-    subgraph "Game Logic (RefCounted)"
-        GL[GridLogic<br/>530 lines]
-        DL[DropLogic<br/>374 lines]
+    subgraph "게임 규칙"
+        GL[GridLogic]
+        DL[DropLogic]
     end
 
-    subgraph "Visual Layer (Control)"
+    subgraph "화면 표현"
         GB[GridBoard]
         DB[DropBoard]
     end
 
     SCR --> TAB & PUSH & POP
-    GB -->|reads state| GL
-    DB -->|reads state| DL
+    GB -->|상태 읽기| GL
+    DB -->|상태 읽기| DL
     PM --> CM & AD & SM
     GM --> SM
-    AM --> SM
-    TM --> SM
 ```
 
-<details>
-<summary><b>Logic/Visual Separation</b></summary>
+### 게임 규칙과 화면 표현 분리
 
-The core architecture decision: game logic lives in `RefCounted` classes with **zero Node dependencies**.
+`GridLogic`은 화면 트리 없이도 만들고 테스트할 수 있습니다. 화면을 그리는 `GridBoard`는 규칙을 직접 처리하지 않고 `GridLogic`의 상태를 읽어 애니메이션과 입력을 담당합니다.
 
-```
-GridLogic (RefCounted)          GridBoard (Control)
-├── move(direction)             ├── _animate_tiles()
-├── spawn_tile()                ├── _update_visual()
-├── is_game_over()              └── _on_input()
-├── undo()                          │
-└── signals:                        │ reads state from
-    tiles_moved ──────────────────▶ │ GridLogic instance
-    tile_spawned                    │
-    score_changed                   │
-```
+이 구조를 떨어지는 블록 모드의 `DropLogic`과 `DropBoard`에도 적용해 같은 설계가 다른 게임 규칙으로 확장되는지 확인했습니다.
 
-**Why?** `GridLogic` can be instantiated and tested without a scene tree. The same pattern was reused for `DropLogic` when adding Drop mode — proving the architecture scales.
+### 3단계 화면 구조
 
-</details>
+- 기본 화면은 항상 유지됩니다.
+- 게임과 설정 화면은 화면 기록에 쌓입니다.
+- 일시정지와 게임 종료 팝업은 기존 화면 위에 표시됩니다.
+- 팝업을 닫으면 아래의 게임 상태가 그대로 유지됩니다.
 
-<details>
-<summary><b>3-Layer Navigation System</b></summary>
+## 게임 모드
 
-```
-┌─────────────────────────────────────┐
-│  PopupLayer (z=2)                   │  ← Modal: Pause, GameOver, Win
-│  ┌─────────────────────────────┐    │
-│  │  PushLayer (z=1)            │    │  ← Stack: Game, Settings, Stats
-│  │  ┌─────────────────────┐    │    │
-│  │  │  TabLayer (z=0)     │    │    │  ← Always: HomeScreen
-│  │  │  HomeScreen         │    │    │
-│  │  └─────────────────────┘    │    │
-│  └─────────────────────────────┘    │
-└─────────────────────────────────────┘
-```
+| 모드 | 규칙 클래스 | 목표 | 특징 |
+|---|---|---|---|
+| 기본 | `GridLogic` | 2048 만들기 | 표준 4×4 게임판 |
+| 자유 | `GridLogic` | 제한 없음 | 되돌리기 제한과 게임 종료 없음 |
+| 시간 제한 | `GridLogic` | 높은 점수 | 120초 제한 |
+| 일일 도전 | `GridLogic` | 목표 점수 달성 | 날짜별 동일한 게임 시작 상태 |
+| 떨어지는 블록 | `DropLogic` | 2048 만들기 | 위에서 블록이 떨어지고 연쇄 합치기 발생 |
 
-All screens extend `BaseScreen` with `enter(data)` / `exit()` lifecycle methods. Popups overlay without destroying the game state underneath.
+## 주요 설계 결정
 
-</details>
+| 결정 | 선택 | 이유 |
+|---|---|---|
+| 게임 규칙 | `RefCounted` | 화면 트리 없이 단위 테스트 가능 |
+| UI 구성 | 코드로 생성 | 테마를 즉시 전환 가능 |
+| 화면 이동 | 3단계 `CanvasLayer` | 팝업 아래의 게임 상태 유지 |
+| 여러 모드 지원 | 화면 공유, 규칙 클래스 분리 | 공통 코드를 재사용하면서 규칙 확장 |
+| 저장 | JSON, 지연 저장, 백업 | 강제 종료 시 데이터 손실 위험 감소 |
 
-<details>
-<summary><b>Game Modes</b></summary>
+## 프로젝트 구조
 
-| Mode | Logic Class | Goal | Special Rules |
-|------|-------------|------|---------------|
-| **Classic** | GridLogic | Reach 2048 | Standard 4×4 grid |
-| **Zen** | GridLogic | No goal | Unlimited undo, no game over |
-| **Time Attack** | GridLogic | Highest score | 120-second countdown |
-| **Daily Challenge** | GridLogic | Beat target score | Same seed worldwide per day |
-| **Drop** | DropLogic | Reach 2048 | 5×8 grid, tiles fall from top, chain combos |
-
-4 modes share `GridLogic` with 80% code reuse. Drop mode uses independent `DropLogic` with BFS flood-fill merging and chain multipliers (1.0x → 1.5x → 2.0x → 3.0x).
-
-</details>
-
----
-
-## Key Design Decisions
-
-| # | Decision | Choice | Why |
-|---|----------|--------|-----|
-| 1 | Game logic architecture | `RefCounted` (not Node) | Unit-testable without scene tree |
-| 2 | UI construction | 100% programmatic | Instant theme switching (Light/Dark) |
-| 3 | Navigation system | 3-layer CanvasLayer | Popups preserve game state |
-| 4 | Multi-mode support | Shared screen + separate logic classes | 80% code reuse across 4 modes |
-| 5 | Save system | JSON + debounced writes + backup | No data loss on crash or force-quit |
-
----
-
-## Project Structure
-
-```
+```text
 ├── scripts/
-│   ├── autoload/           # 9 singleton managers (GameManager, SaveManager, etc.)
-│   ├── game/               # Core logic (GridLogic, DropLogic, InputHandler, Tile)
+│   ├── autoload/           # 공통 관리자
+│   ├── game/               # 게임 규칙과 입력 처리
 │   ├── ui/
-│   │   ├── screens/        # 7 game screens (Home, Game, Drop, ModeSelect, etc.)
-│   │   ├── popups/         # 10 popup dialogs (Pause, GameOver, Win, etc.)
-│   │   └── components/     # Reusable UI (PowerUpBar)
-│   └── utils/              # TileColors, DailySeed, Haptics
-├── scenes/                 # Godot .tscn scene files
-├── assets/
-│   ├── audio/              # BGM (1) + SFX (9)
-│   └── icons/              # UI icons + app icons
-├── design/gdd/             # Game design documents
-├── docs/architecture/      # System architecture docs
-└── tests/                  # Unit tests (GridLogic)
+│   │   ├── screens/        # 게임 화면
+│   │   ├── popups/         # 팝업
+│   │   └── components/     # 재사용 UI
+│   └── utils/              # 색상, 일일 시작값, 진동
+├── scenes/                 # Godot 화면 파일
+├── assets/                 # 음악, 효과음, 아이콘
+├── design/gdd/             # 게임 기획 문서
+├── docs/architecture/      # 구조 문서
+└── tests/                  # 게임 규칙 테스트
 ```
 
----
+## 실행과 빌드
 
-## Build & Run
+### 준비 사항
 
-### Prerequisites
-- [Godot 4.6.1](https://godotengine.org/download) (Standard or .NET)
+- [Godot 4.6.1](https://godotengine.org/download)
 
-### Run in Editor
+### 편집기에서 실행
+
 ```bash
-# Open project
 godot --path . --editor
-
-# Or run directly
 godot --path .
 ```
 
-### Export (Android)
+### Android 빌드
+
 ```bash
 godot --path . --headless --export-release "Android" build/apk/2048-puzzle.apk
 ```
 
-### Export (Web)
+### Web 빌드
+
 ```bash
 godot --path . --headless --export-release "Web" build/web/index.html
 ```
 
-### Run Tests
+### 테스트 실행
+
 ```bash
 godot --path . --headless --script tests/test_grid_logic.gd
 ```
 
----
+## 프로젝트 규모
 
-## Stats
+| 항목 | 수치 |
+|---|---:|
+| GDScript 코드 | 3,394줄 |
+| 스크립트 파일 | 38개 |
+| 화면 파일 | 22개 |
+| 게임 모드 | 5개 |
+| 단위 테스트 | 16개 |
 
-| Metric | Value |
-|--------|-------|
-| **GDScript Lines** | 3,394 |
-| **Script Files** | 38 |
-| **Scene Files** | 22 |
-| **Autoload Singletons** | 9 |
-| **Game Modes** | 5 |
-| **UI Screens** | 7 |
-| **Popups** | 10 |
-| **Power-ups** | 4 (Hammer, Shuffle, Bomb, Column Shift) |
-| **Unit Tests** | 16 |
-| **Color Definitions** | 30 (15 Light UI + 15 Dark UI) |
-
----
-
-## License
+## 라이선스
 
 MIT
