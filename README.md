@@ -7,7 +7,7 @@ Godot 4.6으로 만든 여러 모드의 2048 퍼즐 게임입니다. 게임 규�
 ![Platform](https://img.shields.io/badge/Platform-Android_%7C_Web-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
-**[웹에서 실행](https://aile1492.github.io/2048-puzzle-web)** · **[전체 포트폴리오](https://app.notion.com/p/33413eca6587815c98e5da909b315272)** · **[구조 문서](docs/architecture/system-architecture.md)** · **[게임 기획](design/gdd/game-concept.md)**
+**[웹에서 실행](https://aile1492.github.io/2048-puzzle-web)** · **[전체 포트폴리오](https://aile1492.notion.site/AI-Game-Development-Portfolio-33413eca6587815c98e5da909b315272)** · **[구조 문서](docs/architecture/system-architecture.md)** · **[게임 기획](design/gdd/game-concept.md)**
 
 ## 주요 특징
 
